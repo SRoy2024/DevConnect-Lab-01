@@ -18,4 +18,8 @@ public class Skill {
 
     public Skill() {}
 
+    public Long getId() {
+        return id;
+    }
+
 }

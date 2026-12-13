@@ -1,25 +1,22 @@
 package com.devconnect.DevConnect.service;
 
-import com.devconnect.DevConnect.model.Project;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
+import com.devconnect.DevConnect.dto.project.ProjectPatchRequest;
+import com.devconnect.DevConnect.dto.project.ProjectResponse;
+import com.devconnect.DevConnect.dto.project.ProjectWriteRequest;
 import java.util.List;
-import java.util.Map;
 
 public interface ProjectService {
+    List<ProjectResponse> getAllProjects();
 
-    public List<Project> getAllProjects();
+    ProjectResponse getProjectById(Long projectId);
 
-    public Project getProjectById(Long projectId);
+    List<ProjectResponse> getProjectBySkill(String skill);
 
-    public List<Project> getProjectBySkill(String skill);
+    List<ProjectResponse> getProjectByDeveloperId(Long developerId);
 
-    public List<Project> getProjectByDeveloperId(Long developerId);
+    ProjectResponse createProject(ProjectWriteRequest request);
 
-    public Project createProject(Project project);
+    ProjectResponse replaceProject(Long projectId, ProjectWriteRequest request);
 
-    public Project replaceProject(Long projectId, Project project);
-
-    public Project updateProject(Long projectId, Map<String, Object> updatedValues);
+    ProjectResponse updateProject(Long projectId, ProjectPatchRequest request);
 }

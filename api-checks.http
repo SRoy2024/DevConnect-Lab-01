@@ -1,0 +1,178 @@
+# DevConnect Group C API checklist
+# Change base to http://localhost:8081 when using SERVER_PORT=8081.
+# Replace IDs below with values from the POST responses and the skill query.
+# Test data is intended for the local lab database. Use unused emails and phone numbers.
+#
+# Run once in psql to make a skill available, then copy its ID into skillId.
+# INSERT INTO skills (name, category) VALUES ('Java', 'Language') ON CONFLICT (name) DO NOTHING;
+# SELECT id FROM skills WHERE name = 'Java';
+
+@base = http://localhost:8080/api/v1
+@developerId = 1
+@memberId = 2
+@projectId = 1
+@skillId = 1
+@missingId = 999999999
+
+### 1. Developer POST -> 201. Capture id and createdAt.
+POST {{base}}/developers
+Content-Type: application/json
+
+{
+  "name": "Lab Owner",
+  "email": "lab.owner@example.test",
+  "phoneNumber": "+910001000001",
+  "bio": "Spring Boot developer",
+  "skillIds": [{{skillId}}]
+}
+
+### Create a second developer -> 201. Capture the member ID.
+POST {{base}}/developers
+Content-Type: application/json
+
+{
+  "name": "Lab Member",
+  "email": "lab.member@example.test",
+  "phoneNumber": "+910001000002",
+  "bio": "API reviewer"
+}
+
+### 2. Developer list -> 200. Both profiles should be present.
+GET {{base}}/developers
+
+### 3. Developer by ID -> 200. Confirm ID, skillIds and no nested entities.
+GET {{base}}/developers/{{developerId}}
+
+### 4. Developer PUT -> 200. ID and createdAt stay the same.
+PUT {{base}}/developers/{{developerId}}
+Content-Type: application/json
+
+{
+  "name": "Lab Owner",
+  "email": "lab.owner@example.test",
+  "phoneNumber": "+910001000001",
+  "bio": "Updated developer profile",
+  "city": "Pune",
+  "skillIds": [{{skillId}}]
+}
+
+### 5. Developer PATCH -> 200. Confirm bio and email are preserved.
+PATCH {{base}}/developers/{{developerId}}
+Content-Type: application/json
+
+{
+  "city": "Bengaluru",
+  "email": null
+}
+
+### 6. Developer skill search -> 200. Match regardless of case.
+GET {{base}}/developers/search?skill=jAvA
+
+### No matching developer skill -> 200 and [].
+GET {{base}}/developers/search?skill=missing-test-skill
+
+### Unknown developer -> 404.
+GET {{base}}/developers/{{missingId}}
+
+### Duplicate developer email -> 409.
+POST {{base}}/developers
+Content-Type: application/json
+
+{
+  "name": "Duplicate",
+  "email": "lab.owner@example.test",
+  "phoneNumber": "+910001000003",
+  "bio": "Conflict check"
+}
+
+### 7. Project POST -> 201. Capture projectId and projectCreatedAt.
+POST {{base}}/projects
+Content-Type: application/json
+
+{
+  "projectTitle": "DevConnect Lab",
+  "projectDescription": "Build an API backed by PostgreSQL.",
+  "projectOwnerId": {{developerId}},
+  "skills": ["SQL"],
+  "techStackIds": [{{skillId}}],
+  "members": [
+    {"developerId": {{memberId}}, "role": "MEMBER"}
+  ]
+}
+
+### 8. Project list -> 200 and contains the new project.
+GET {{base}}/projects
+
+### 9. Project by ID -> 200. Check the owner ID and member summary.
+GET {{base}}/projects/{{projectId}}
+
+### 10. Project PUT -> 200. Check that ID, creation time and joinedAt stay the same.
+PUT {{base}}/projects/{{projectId}}
+Content-Type: application/json
+
+{
+  "projectTitle": "DevConnect Lab v2",
+  "projectDescription": "Updated project scope.",
+  "projectOwnerId": {{developerId}},
+  "skills": ["SQL", "API Design"],
+  "techStackIds": [{{skillId}}],
+  "members": [
+    {"developerId": {{memberId}}, "role": "MENTOR"}
+  ]
+}
+
+### 11. Project PATCH -> 200. Confirm owner, members and title are preserved.
+PATCH {{base}}/projects/{{projectId}}
+Content-Type: application/json
+
+{
+  "projectDescription": "Final project scope.",
+  "projectTitle": null
+}
+
+### 12. Project skill search -> 200. Test the string and the tech stack relation separately.
+GET {{base}}/projects/search?skill=sql
+
+### Tech stack query -> 200 and the same project.
+GET {{base}}/projects/search?skill=java
+
+### Nonmatching project skill -> 200 and [].
+GET {{base}}/projects/search?skill=missing-test-skill
+
+### 13. Projects by owner -> 200. One matching project.
+GET {{base}}/projects/developer/{{developerId}}
+
+### Projects by member -> 200. The same project.
+GET {{base}}/projects/developer/{{memberId}}
+
+### Unknown project -> 404.
+GET {{base}}/projects/{{missingId}}
+
+### Unknown developer in project lookup -> 404.
+GET {{base}}/projects/developer/{{missingId}}
+
+### Duplicate membership -> 409.
+PATCH {{base}}/projects/{{projectId}}
+Content-Type: application/json
+
+{
+  "members": [
+    {"developerId": {{memberId}}, "role": "MEMBER"},
+    {"developerId": {{memberId}}, "role": "ADMIN"}
+  ]
+}
+
+### Unknown project owner -> 400. Then retrieve the project to verify no partial update.
+PATCH {{base}}/projects/{{projectId}}
+Content-Type: application/json
+
+{
+  "projectDescription": "This change should roll back.",
+  "projectOwnerId": {{missingId}}
+}
+
+### Restart the app before these requests. Both should return 200 and retain the updates.
+GET {{base}}/developers/{{developerId}}
+
+###
+GET {{base}}/projects/{{projectId}}
